@@ -37,9 +37,28 @@ export const store = {
   position: (id: PositionId) => d.positions.find((p) => p.id === id)!,
   methods: (): MethodInfo[] => d.methods,
   method: (id: Method) => d.methods.find((m) => m.id === id)!,
+  /** Every colour in the range, most common first, each with a slug for the address and how many garments come in it.
+   *  Built from the data, so a new colour shows up as a filter value by itself. */
+  colours: (): (Colour & { slug: string; count: number })[] => {
+    const m = new Map<string, Colour & { slug: string; count: number }>();
+    for (const g of d.garments) for (const c of g.colours) {
+      const k = colourSlug(c.name), x = m.get(k);
+      if (x) x.count++; else m.set(k, { ...c, slug: k, count: 1 });
+    }
+    return [...m.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  },
+  /** The garments list filters: several values within one filter widen it (or), different filters narrow it (and). */
+  filter: (f: GarmentFilter): Garment[] => d.garments.filter((g) => matches(g, f)),
   /** Positions this garment offers for this decoration. */
   positionsFor: (g: Garment, m: Method): PositionId[] => g.positions.filter((p) => d.methods.find((x) => x.id === m)?.positions.includes(p)),
 };
+
+export type GarmentFilter = { in: string[]; takes: Method[]; colour: string[] };
+export const colourSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const matches = (g: Garment, f: GarmentFilter) =>
+  (!f.in.length || f.in.includes(g.category)) &&
+  (!f.takes.length || f.takes.some((m) => g.methods.includes(m))) &&
+  (!f.colour.length || g.colours.some((c) => f.colour.includes(colourSlug(c.name))));
 
 export const methodLabel = (m: Method) => store.method(m).label;
 /** "Embroidery, screen print, DTF or vinyl" */

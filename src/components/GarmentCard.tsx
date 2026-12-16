@@ -1,10 +1,11 @@
 import { Garment } from "./Garment";
 import { VLink, garmentVT } from "./VLink";
-import { methodList, type Garment as G } from "../lib/store";
+import { colourSlug, methodList, type Garment as G } from "../lib/store";
 
 /** A garment in a listing: a row on phones, a tile from `lg`. The drawing carries over to the garment's own page. */
-export function GarmentCard({ g }: { g: G }) {
-  const c = g.colours[Math.min(1, g.colours.length - 1)];
+/** With a colour filter on, the drawing is in the first chosen colour the garment comes in. */
+export function GarmentCard({ g, colours = [] }: { g: G; colours?: string[] }) {
+  const c = g.colours.find((x) => colours.includes(colourSlug(x.name))) ?? g.colours[Math.min(1, g.colours.length - 1)];
   return (
     <VLink to={`/garments/${g.handle}`} className="group grid grid-cols-[104px_minmax(0,1fr)] items-center gap-4 lg:flex lg:flex-col lg:items-stretch lg:gap-2.5">
       <div className="relative rounded-xs bg-stone p-2 lg:p-4">

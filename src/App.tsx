@@ -35,7 +35,8 @@ function ScrollManager() {
     if (from === null) { target?.scrollIntoView({ behavior: "instant" }); return; } // first load: the browser has placed the page
     if (from.key === key) return;                                                    // a second run of the same entry (dev)
     scrolls.set(from.key, lastY);
-    if ((state as { menu?: boolean } | null)?.menu) return;                          // the menu opening on this page
+    const st = state as { menu?: boolean; filters?: boolean } | null;
+    if (st?.menu || st?.filters) return;                                              // the menu or filter sheet opening on this page
     if (type === "POP") { to(scrolls.get(key) ?? 0); return; }
     // An anchor on the page you are on glides to it; an anchor on another page is simply where that page opens.
     if (target) target.scrollIntoView({ behavior: from.path === pathname ? "auto" : "instant" });
