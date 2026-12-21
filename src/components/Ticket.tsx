@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Garment, hasBack } from "./Garment";
 import { Marque, Upload } from "./Icons";
 import { TICKET_VT } from "./VLink";
-import { BANDS, bandFor, estimate, gbp, type LineId, type Quote } from "../lib/quote";
+import { BANDS, bandFor, estimate, fitLogo, gbp, logoKept, type LineId, type Quote } from "../lib/quote";
 import { store, type PositionId } from "../lib/store";
 import { SITE } from "../data/site";
 
@@ -26,13 +26,14 @@ export function StitchTick({ on }: { on: boolean }) {
 
 /** The quantity box. What is being typed is kept as typed (an empty box stays empty while the number is changed),
  *  and the ticket takes each whole number as it appears; leaving the box shows the ticket's number again. */
-function QtyField({ id, qty, onQty }: { id: string; qty: number; onQty: (n: number) => void }) {
+const MAX_QTY = 5000;
+function QtyField({ id, qty, onQty, onOver }: { id: string; qty: number; onQty: (n: number) => void; onOver: (over: boolean) => void }) {
   const [text, setText] = useState<string | null>(null);
   return (
     <input id={id} type="number" min={1} max={5000} step={1} inputMode="numeric" pattern="[0-9]*" autoComplete="off" enterKeyHint="done" className="field w-24"
       value={text ?? String(qty)}
       onFocus={(e) => e.currentTarget.select()}
-      onChange={(e) => { const t = e.target.value.replace(/\D/g, "").slice(0, 4); setText(t); const n = Number(t); if (n >= 1) onQty(n); }}
+      onChange={(e) => { const t = e.target.value.replace(/\D/g, "").slice(0, 5); setText(t); const n = Number(t); onOver(n > MAX_QTY); if (n >= 1) onQty(Math.min(n, MAX_QTY)); }}
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       onBlur={() => setText(null)} />
   );
@@ -75,15 +76,18 @@ type Props = {
 };
 
 export function Ticket({ quote, choose, lines, quick, startOpen = null, ground = "stone", bands = false, subject, stubRef, children, className = "" }: Props) {
-  const g = store.garment(quote.garment)!;
-  const est = estimate(quote)!;
-  const colour = g.colours.find((c) => c.name === quote.colour) ?? g.colours[0];
-  const allowed = store.positionsFor(g, quote.method);
+  const g = store.garment(quote.garment);
+  const est = estimate(quote);
   const [open, setOpen] = useState<LineId | null>(startOpen);
   const [fileError, setFileError] = useState("");
+  const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const uid = useId();
   const done = (l: LineId) => (l === "logo" ? Boolean(quote.logo) : Boolean(quote.done?.includes(l)));
+  if (!g || !est) return null; // no garments in the data: there is nothing to write a ticket for
+  const colour = g.colours.find((c) => c.name === quote.colour) ?? g.colours[0];
+  const allowed = store.positionsFor(g, quote.method);
+  const quickList = quick ? [...new Set([...quick.filter((h) => store.garment(h)), ...store.garments().map((x) => x.handle)])].slice(0, quick.length) : null;
 
   const togglePosition = (p: PositionId) => {
     const next = quote.positions.includes(p) ? quote.positions.filter((x) => x !== p) : [...quote.positions, p];
@@ -95,7 +99,9 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
     if (!/^image\/(png|jpeg|svg\+xml|webp|gif)$/.test(f.type)) { setFileError("That file type can't be previewed. Use a PNG, JPG, SVG or WebP here; vector files (Illustrator, EPS, PDF) can be sent after the quote."); return; }
     if (f.size > 3_000_000) { setFileError("That file is over 3 MB. Use a smaller one for the preview; the full-size artwork can follow by email."); return; }
     const r = new FileReader();
-    r.onload = () => choose({ logo: { kind: "image", dataUrl: String(r.result), name: f.name } }, "logo");
+    // Made smaller if it needs it, so it is still here after a reload; if it cannot be, the line below says so.
+    r.onload = () => { void fitLogo(String(r.result)).then((dataUrl) => choose({ logo: { kind: "image", dataUrl, name: f.name } }, "logo")); };
+    r.onerror = () => setFileError("That file could not be read. Try it again, or use a different file.");
     r.readAsDataURL(f);
   };
 
@@ -109,17 +115,17 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
   };
 
   const options: Record<LineId, ReactNode> = {
-    garment: quick ? (
+    garment: quickList ? (
       <div className="flex flex-wrap gap-2">
-        {quick.map((h) => { const x = store.garment(h)!; return <button key={h} type="button" aria-pressed={h === g.handle} onClick={() => choose({ garment: h }, "garment")} className="chip">{x.title}</button>; })}
-        <Link to="/garments" className="link px-1">All {store.garments().length} garments</Link>
+        {quickList.map((h) => { const x = store.garment(h)!; return <button key={h} type="button" aria-pressed={h === g.handle} onClick={() => choose({ garment: h }, "garment")} className="chip">{x.title}</button>; })}
+        <Link to="/garments" className="link px-1">See all {store.garments().length} garments</Link>
       </div>
     ) : (
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {store.garments().map((x) => (
           <button key={x.handle} type="button" aria-pressed={x.handle === g.handle} onClick={() => choose({ garment: x.handle }, "garment")}
-            className={`flex min-h-11 flex-col items-center gap-1 rounded-xs border-2 px-1 py-2 text-[0.875rem] font-medium leading-tight ${x.handle === g.handle ? "border-ink bg-ink text-paper" : "border-line hover:border-ink"}`}>
-            <Garment kind={x.kind} colour={x.handle === g.handle ? "#f3eee4" : "#e6dfd0"} title={x.title} className="h-12 w-12" />
+            className={`flex min-h-11 flex-col items-center gap-1 rounded-xs border-2 px-1 py-2 text-[0.875rem] font-medium leading-tight ${x.handle === g.handle ? "border-ink bg-ink text-paper" : "border-mute hover:border-ink"}`}>
+            <Garment decorative kind={x.kind} colour={x.handle === g.handle ? "#f3eee4" : "#e6dfd0"} title={x.title} className="h-12 w-12" />
             <span>{x.title}</span>
           </button>
         ))}
@@ -133,9 +139,10 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
     qty: (
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={`${uid}-qty`} className="sr-only">Quantity</label>
-        <QtyField id={`${uid}-qty`} qty={quote.qty} onQty={(n) => choose({ qty: n }, "qty")} />
+        <QtyField id={`${uid}-qty`} qty={quote.qty} onQty={(n) => choose({ qty: n }, "qty")} onOver={setOver} />
         {BANDS.map((b) => <button key={b.label} type="button" aria-pressed={bandFor(quote.qty) === b} onClick={() => choose({ qty: b.min }, "qty")} className="chip">{b.label}</button>)}
         <p className="t-small w-full text-mute">From {SITE.minimumOrder}. The price per item drops at each band.</p>
+        <p role="status" className="w-full font-medium empty:hidden">{over ? "The ticket goes up to 5,000. For more than that, ask us for a quote." : ""}</p>
       </div>
     ),
     method: (
@@ -151,7 +158,7 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
         <div className="flex flex-wrap gap-2">
           {allowed.map((p) => { const pos = store.position(p); return <button key={p} type="button" aria-pressed={quote.positions.includes(p)} onClick={() => togglePosition(p)} className="chip h-auto flex-col items-start justify-center py-1 leading-tight"><span>{pos.label}</span><span className="sub">{pos.size}</span></button>; })}
         </div>
-        <p className="mt-2 text-mute">Pick one or more.{allowed.length < g.positions.length && ` ${store.method(quote.method).label} isn't offered on the ${g.positions.filter((p) => !allowed.includes(p)).map((p) => store.position(p).label.toLowerCase()).join(" or ")} of this garment.`}</p>
+        <p className="mt-2 text-mute">Pick one or more. At least one stays chosen.{allowed.length < g.positions.length && ` ${store.method(quote.method).label} isn't offered on the ${g.positions.filter((p) => !allowed.includes(p)).map((p) => store.position(p).label.toLowerCase()).join(" or ")} of this garment.`}</p>
       </>
     ),
     logo: (
@@ -161,10 +168,11 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
             <input ref={fileRef} id={`${uid}-file`} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" onChange={onFile} aria-describedby={`${uid}-filehelp`} className="peer sr-only" />
             <label htmlFor={`${uid}-file`} className="btn btn-ghost cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"><Upload size={18} /> Upload a logo</label>
             <p id={`${uid}-filehelp`} className="t-small text-mute">PNG, JPG, SVG or WebP, under 3 MB. It stays on this device until you send the quote.</p>
+            {!logoKept(quote.logo) && <p role="status" className="font-medium">This file is too big to keep if the page reloads. It is on the ticket now. Add it again before you send.</p>}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor={`${uid}-text`} className="font-medium">Or type a name to see it placed</label>
-            <input id={`${uid}-text`} type="text" maxLength={24} autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="done" onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} placeholder="e.g. HALE & SONS" value={quote.logo?.kind === "text" ? quote.logo.text : ""} onChange={(e) => choose({ logo: e.target.value ? { kind: "text", text: e.target.value } : null }, "logo")} className="field" />
+            <input id={`${uid}-text`} type="text" maxLength={24} autoComplete="off" autoCorrect="off" spellCheck={false} autoCapitalize="characters" enterKeyHint="done" onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} placeholder="e.g. YOUR COMPANY" value={quote.logo?.kind === "text" ? quote.logo.text : ""} onChange={(e) => choose({ logo: e.target.value ? { kind: "text", text: e.target.value } : null }, "logo")} className="field" />
           </div>
         </div>
         {fileError && <p role="alert" className="mt-2 font-medium">{fileError}</p>}
@@ -229,10 +237,11 @@ export function Ticket({ quote, choose, lines, quick, startOpen = null, ground =
 /** The live flat mock-up that sits beside the ticket. On phones it is a short strip that pins under the header
  *  while the ticket is filled in, and can be opened up to full size. */
 export function Mock({ quote, vtName, className = "" }: { quote: Quote; vtName?: string; className?: string }) {
-  const g = store.garment(quote.garment)!;
-  const colour = g.colours.find((c) => c.name === quote.colour) ?? g.colours[0];
+  const g = store.garment(quote.garment);
   const [view, setView] = useState<"front" | "back">("front");
   const [big, setBig] = useState(false);
+  if (!g) return null;
+  const colour = g.colours.find((c) => c.name === quote.colour) ?? g.colours[0];
   const canBack = hasBack(g.kind) && quote.positions.includes("back");
   const onlyBack = canBack && quote.positions.length === 1;
   const shown = canBack && (view === "back" || onlyBack) ? "back" : "front";
@@ -244,7 +253,7 @@ export function Mock({ quote, vtName, className = "" }: { quote: Quote; vtName?:
           <Garment kind={g.kind} colour={colour.hex} positions={quote.positions} logo={quote.logo} view={shown} title={g.title} className={`mx-auto w-full ${big ? "max-w-[300px]" : ""} md:max-w-[440px]`} />
         </div>
         <div className="flex flex-col gap-2 md:mt-4">
-          <p aria-live="polite" className={`t-small md:not-sr-only md:text-base ${big ? "" : "max-[359px]:sr-only"}`}>{caption} <span className={`text-mute md:inline ${big ? "" : "hidden"}`}>{quote.logo ? "Your artwork is shown at roughly the right size." : "Dashed boxes show where the logo goes."}</span></p>
+          <p aria-live="polite" className={`t-small md:not-sr-only md:text-base ${big ? "" : "max-[22.4em]:sr-only"}`}>{caption} <span className={`text-mute md:inline ${big ? "" : "hidden"}`}>{quote.logo ? "Your artwork is shown at roughly the right size." : "Dashed boxes show where the logo goes."}</span></p>
           <div className="flex flex-wrap gap-2">
             {canBack && !onlyBack && (
               <div className="flex gap-1.5" role="group" aria-label="View">
@@ -252,7 +261,7 @@ export function Mock({ quote, vtName, className = "" }: { quote: Quote; vtName?:
                 <button type="button" aria-pressed={shown === "back"} onClick={() => setView("back")} className="chip">Back</button>
               </div>
             )}
-            <button type="button" aria-expanded={big} onClick={() => setBig(!big)} className="chip md:hidden">{big ? "Smaller" : "Bigger"}</button>
+            <button type="button" aria-expanded={big} onClick={() => setBig(!big)} className="chip h-auto whitespace-normal py-1 text-left leading-tight md:hidden">{big ? "Smaller drawing" : "Bigger drawing"}</button>
           </div>
         </div>
       </div>
@@ -263,11 +272,30 @@ export function Mock({ quote, vtName, className = "" }: { quote: Quote; vtName?:
 /** Phone-only bar with the running total and the next action. Shown while the ticket is on screen but its stub
  *  (the real total and buttons) is not. */
 export function TotalBar({ quote, show, children }: { quote: Quote; show: boolean; children: ReactNode }) {
-  const est = estimate(quote)!;
+  const est = estimate(quote);
   const typing = useTyping();
-  show = show && !typing;
+  const bar = useRef<HTMLDivElement>(null);
+  show = show && !typing && Boolean(est);
+  // Keyboard focus is never left under the bar (WCAG 2.2, 2.4.11). While the bar shows, the page keeps its height
+  // clear when it scrolls a control into view (`html.has-bar`), and a control that takes keyboard focus behind the
+  // bar, or is found there when the bar arrives, is moved up above it.
+  useEffect(() => {
+    document.documentElement.classList.toggle("has-bar", show);
+    if (!show) return;
+    const clear = () => {
+      const el = document.activeElement as HTMLElement | null, b = bar.current;
+      if (!el || el === document.body || !b || b.contains(el) || getComputedStyle(b).display === "none" || !el.matches(":focus-visible")) return;
+      const shown = el instanceof HTMLInputElement && el.labels?.[0] && el.getBoundingClientRect().width <= 2 ? el.labels[0] : el; // the hidden file input shows on its label
+      const gap = shown.getBoundingClientRect().bottom + 10 - (window.innerHeight - b.offsetHeight);
+      if (gap > 0) window.scrollBy({ top: gap, behavior: "instant" });
+    };
+    clear();
+    document.addEventListener("focusin", clear);
+    return () => { document.removeEventListener("focusin", clear); document.documentElement.classList.remove("has-bar"); };
+  }, [show]);
+  if (!est) return null;
   return (
-    <div className="bar border-t-2 border-ink bg-paper md:hidden" data-show={show} inert={!show}>
+    <div ref={bar} className="bar border-t-2 border-ink bg-paper md:hidden" data-show={show} inert={!show}>
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5">
         <p className="mr-auto flex flex-col leading-tight"><span className="t-small text-mute">Sample estimate</span><span className="whitespace-nowrap"><b className="text-[1.125rem]">from {gbp(est.perItem)}</b> per item</span></p>
         {children}

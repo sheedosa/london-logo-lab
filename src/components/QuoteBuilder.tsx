@@ -1,10 +1,11 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Copy, Tick } from "./Icons";
 import { Mock, Ticket, TotalBar } from "./Ticket";
 import { LINES, summary, useQuote } from "../lib/quote";
 import { useOnScreen } from "../lib/useOnScreen";
 import { CONTACT } from "../lib/contact";
+import { SITE } from "../data/site";
 
 type Errors = Partial<Record<"name" | "email", string>>;
 
@@ -18,6 +19,14 @@ export function QuoteBuilder() {
   const benchRef = useRef<HTMLDivElement>(null);
   const stubRef = useRef<HTMLDivElement>(null);
   const sendRef = useRef<HTMLFormElement>(null);
+  const readyRef = useRef<HTMLDivElement>(null);
+  // The prepared request is the answer to the button: it is brought to the top of the free screen and takes focus,
+  // so it is seen and read out wherever the button was pressed from (GOV.UK confirmation pattern; WCAG 4.1.3).
+  useEffect(() => {
+    if (!ready) return;
+    readyRef.current?.focus({ preventScroll: true });
+    readyRef.current?.scrollIntoView({ block: "start" });
+  }, [ready]);
   const benchOn = useOnScreen(benchRef, false), stubOn = useOnScreen(stubRef), sendOn = useOnScreen(sendRef, false);
 
   const text = summary(quote);
@@ -33,7 +42,7 @@ export function QuoteBuilder() {
     if (first) { setReady(false); document.getElementById(`${uid}-${first}`)?.focus(); return; }
     setReady(true);
   };
-  const set = (k: keyof typeof quote.contact, v: string) => { update({ contact: { ...quote.contact, [k]: v } }); if (k === "name" || k === "email") setErrors((x) => ({ ...x, [k]: undefined })); };
+  const set = (k: keyof typeof quote.contact, v: string) => { update({ contact: { ...quote.contact, [k]: v } }); if (k === "name" || k === "email") { setErrors((x) => ({ ...x, [k]: undefined })); setReady(false); } }; // a changed name or email is checked again
   const FIELDS = [
     { k: "name", l: "Your name", type: "text", auto: "name", mode: "text" },
     { k: "org", l: "Business, school or club (optional)", type: "text", auto: "organization", mode: "text" },
@@ -48,7 +57,7 @@ export function QuoteBuilder() {
         <Ticket quote={quote} choose={choose} lines={LINES} startOpen="garment" bands stubRef={stubRef}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Link to="#send" className="btn btn-orange">Send it to the workshop</Link>
-            <button type="button" onClick={() => { reset(); setReady(false); setErrors({}); }} className="link">Start again</button>
+            <button type="button" onClick={() => { reset({ keepContact: true }); setReady(false); setErrors({}); }} className="link">Start again</button>
           </div>
         </Ticket>
 
@@ -65,18 +74,19 @@ export function QuoteBuilder() {
             ); })}
             <div className="flex flex-col gap-1 sm:col-span-2">
               <label htmlFor={`${uid}-notes`} className="font-medium">Notes: sizes, names, when you need it (optional)</label>
-              <textarea id={`${uid}-notes`} rows={3} enterKeyHint="enter" value={quote.contact.notes} onChange={(e) => set("notes", e.target.value)} className="field py-2" />
+              <textarea id={`${uid}-notes`} rows={3} enterKeyHint="enter" onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })} /* the browser shows only the caret's line; this shows the whole box */ value={quote.contact.notes} onChange={(e) => set("notes", e.target.value)} className="field py-2" />
             </div>
           </div>
           <button type="submit" className="btn btn-orange self-start">Prepare quote request</button>
+          <p className="t-small text-mute">What you type is kept on this device, so you can come back to it. {SITE.preview ? "Nothing is sent to us from this page yet." : "It is sent to us only when you send the quote."}</p>
           <div role="status">
             {ready && (
-              <div className="flex flex-col gap-3 rounded-xs bg-stone p-4">
+              <div ref={readyRef} tabIndex={-1} className="flex scroll-mt-[13rem] flex-col gap-3 rounded-xs bg-stone p-4 md:scroll-mt-24">
                 <p className="font-semibold">Quote request ready; sending opens at launch.</p>
                 <p className="text-mute">Copy the summary below and {CONTACT.email ? `email it to ${CONTACT.email}, or bring it to the workshop` : "bring it to the workshop; our email address is to come"}. Your choices are saved on this device.</p>
                 <label htmlFor={`${uid}-summary`} className="sr-only">Quote summary</label>
                 <textarea id={`${uid}-summary`} readOnly rows={9} value={text} className="field py-2 text-[0.9375rem]" />
-                <button type="button" onClick={copy} className="btn btn-ink self-start">{copied ? <Tick size={18} /> : <Copy size={18} />} {copied ? "Copied" : "Copy summary"}</button>
+                <button type="button" onClick={copy} className="btn btn-orange self-start">{copied ? <Tick size={18} /> : <Copy size={18} />} {copied ? "Copied" : "Copy summary"}</button>
               </div>
             )}
           </div>

@@ -8,6 +8,9 @@ const params = new URLSearchParams(window.location.search);
 const p = params.get("p");
 if (p) window.history.replaceState(null, "", import.meta.env.BASE_URL.replace(/\/$/, "") + p);
 
+// A link to a page's own file (".../about/index.html") is that page: drop the file name before the router reads it.
+if (/\/index\.html$/.test(window.location.pathname)) window.history.replaceState(window.history.state, "", window.location.pathname.replace(/index\.html$/, "") + window.location.search + window.location.hash);
+
 const root = document.getElementById("root")!;
 const app = <StrictMode><App /></StrictMode>;
 // A prerendered page is taken over in place (no repaint, nothing jumps). The page is drawn afresh when the markup

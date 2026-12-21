@@ -6,19 +6,25 @@ import { Nb } from "../components/Nb";
 import { TitleRule } from "../components/Icons";
 import { VLink } from "../components/VLink";
 import { store } from "../lib/store";
+import { Steps } from "../components/Steps";
 import { useQuote } from "../lib/quote";
 import { SITE } from "../data/site";
 
+// Only what the client has confirmed is stated. Saved specs, proofs, sizing days and bagging are still to confirm
+// (SITE.toConfirm), so each is either left out or shown as a labelled line.
 const ORDER = [
-  ["Agree the spec", "Garments, colours, your crest, where names and numbers go. We save it for next time."],
-  ["Collect sizes", "Send us a size list. Sizing samples for a day at school or training: [SIZING DAY TERMS]."],
-  ["Check the proof", "One flat proof per garment, with every name and number listed. You sign it off."],
-  ["We make it", `Ready ${SITE.turnaround}. Bagged by name or by class: [BAGGING OPTION].`],
+  { t: "Agree the spec", d: "Garments, colours, your crest, where names and numbers go." },
+  { t: "Collect sizes", d: "Send us a size list. Sizing days: [SIZING DAY TERMS]." },
+  { t: "We make it", d: `Ready ${SITE.turnaround}. Bagging by name or by class: [BAGGING OPTION].` },
 ];
 
 export function Schools() {
   const { update } = useQuote();
-  const polo = store.garment("classic-polo")!, tee = store.garment("heavy-tee")!, hoodie = store.garment("pullover-hoodie")!, softshell = store.garment("softshell-jacket")!;
+  const schoolwear = SITE.family.find((f) => /schoolwear/i.test(f.name));
+  // Illustrations: named from the data while the owner lists the garment, still drawn if it is renamed or removed.
+  const polo = store.drawn("classic-polo", "polo", "Polo"), tee = store.drawn("heavy-tee", "tee", "T-shirt"), hoodie = store.drawn("pullover-hoodie", "hoodie", "Hoodie"), softshell = store.drawn("softshell-jacket", "softshell", "Softshell jacket");
+  // The hero button opens the ticket on a hoodie if the range has one; otherwise on whatever the ticket holds.
+  const clubHoodie = store.garments().find((g) => g.handle === "pullover-hoodie") ?? store.garments().find((g) => g.kind === "hoodie");
   return (
     <>
       <Seo title="Schools and clubs: PE and team kit" path="/schools-and-clubs" description="Crested PE kit, team kit with names and numbers, club and leavers' hoodies for schools and sports clubs, from our workshop in Tooting. Ready within 7 days."
@@ -31,14 +37,13 @@ export function Schools() {
             <h1 className="max-w-[11em]">Kit for schools and sports clubs.</h1>
             <TitleRule />
             <p className="t-lede">PE kit, team kit, club and leavers' hoodies. Named and numbered, from {SITE.minimumOrder}, ready {SITE.turnaround}. Lost a shirt mid-season? We'll make you one.</p>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <VLink to="/quote" onClick={() => update({ garment: "pullover-hoodie", positions: ["left-chest", "back"], qty: 25 })} className="btn btn-ink">Quote a club hoodie</VLink>
-              <Link to="#schools" className="link">For schools</Link>
-              <Link to="#clubs" className="link">For clubs</Link>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <VLink to="/quote" onClick={() => update(clubHoodie ? { garment: clubHoodie.handle, positions: ["left-chest", "back"], qty: 25 } : { qty: 25 })} className="btn btn-ink">{clubHoodie ? "Quote a club hoodie" : "Build a quote"}</VLink>
+              <span className="flex gap-x-6 whitespace-nowrap"><Link to="#schools" className="link">For schools</Link><Link to="#clubs" className="link">For clubs</Link></span>
             </div>
           </div>
           <div className="-mb-6 grid grid-cols-3 items-end md:-mb-10">
-            {([polo, tee, hoodie] as const).map((g, i) => <Garment key={g.handle} kind={g.kind} colour={["#1f4a36", "#f2f1ec", "#1e2a44"][i]} positions={[i === 1 ? "back" : "left-chest"]} view={i === 1 ? "back" : "front"} logo={i === 1 ? { kind: "text", text: "PATEL 10" } : null} title={g.title} className="w-full" />)}
+            {([polo, tee, hoodie] as const).map((g, i) => <Garment key={i} kind={g.kind} colour={["#1f4a36", "#f2f1ec", "#1e2a44"][i]} positions={[i === 1 ? "back" : "left-chest"]} view={i === 1 ? "back" : "front"} logo={i === 1 ? { kind: "text", text: "PATEL 10" } : null} title={g.title} className="w-full" />)}
           </div>
         </div>
       </section>
@@ -47,12 +52,12 @@ export function Schools() {
       <section id="schools" className="wrap band scroll-mt-24 grid gap-x-12 gap-y-8 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-center lg:gap-x-20">
         <div className="grid grid-cols-2 gap-3 rounded-xs bg-stone p-4 sm:p-8">
           <Garment kind={polo.kind} colour="#1f4a36" positions={["left-chest"]} title={`${polo.title} for PE kit, front with crest`} className="w-full" />
-          <Garment kind={polo.kind} colour="#1f4a36" positions={["back"]} view="back" logo={{ kind: "text", text: "ST ANNE'S" }} title={`${polo.title} for PE kit, back with ST ANNE'S`} className="w-full" />
+          <Garment kind={polo.kind} colour="#1f4a36" positions={["back"]} view="back" logo={{ kind: "text", text: "YOUR SCHOOL" }} title={`${polo.title} for PE kit, back with the school name`} className="w-full" />
         </div>
         <div>
           <h2>For schools</h2>
           <dl className="mt-6 border-t-2 border-ink">
-            {[["PE kit", "A crested polo for every child, with the school name on the back if you like. Named inside on request."], ["Leavers' hoodies", "Every name on the back, proofed with the school first."], ["Trips and events", "Hi-vis for the coach, caps for sports day."]].map(([t, d]) => (
+            {[["PE kit", "A crested polo for every child, with the school name on the back if you like."], ["Leavers' hoodies", "Every name on the back."], ["Trips and events", "Hi-vis for the coach, caps for sports day."]].map(([t, d]) => (
               <div key={t} className="border-b border-ink py-4"><dt className="t-sub">{t}</dt><dd className="mt-1 text-mute">{d}</dd></div>
             ))}
           </dl>
@@ -79,37 +84,27 @@ export function Schools() {
         </div>
       </section>
 
-      {/* How an order runs: a real sequence on the left, the facts as a ledger on the right */}
-      <section className="wrap band grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-x-20">
-        <div>
-          <h2>One spec, then easy re-orders.</h2>
-          <ol className="mt-8 border-t-2 border-ink">
-            {ORDER.map(([t, d], i) => (
-              <li key={t} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 border-b border-ink py-5 sm:grid-cols-[3.5rem_minmax(0,1fr)]">
-                <span className="t-num text-rust" aria-hidden="true">{i + 1}</span>
-                <div><h3>{t}</h3><p className="mt-1 text-mute">{d}</p></div>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div className="flex flex-col gap-8">
+      {/* How an order runs: a real sequence, so it is the site's strip of steps on one thread */}
+      <section className="wrap band">
+        <h2>How a school or club order runs</h2>
+        <Steps steps={ORDER} className="mt-8 lg:mt-10" />
+      </section>
+
+      {/* The facts as a ledger, with the uniform note beside it */}
+      <section className="wrap">
+        <div className="grid gap-x-12 gap-y-10 border-t-2 border-ink pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:gap-x-20">
           <div>
-            <h3>The details</h3>
-            <dl className="ledger mt-3 border-b border-ink">
+            <h2>The details</h2>
+            <dl className="ledger mt-5 border-b border-ink">
               {[["Minimum order", SITE.minimumOrder], ["Ready", SITE.turnaround], ["Parent ordering", "[PARENT ORDER OPTION]"], ["Names", "£[NAMING CHARGE] per name"], ["Numbers", "£[NUMBERING CHARGE] per number"]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="text-mute"><Nb>{v}</Nb></dd></div>)}
             </dl>
           </div>
-          <p className="text-mute">[Client review, to come]</p>
-        </div>
-      </section>
-
-      <section className="wrap">
-        <div className="grid gap-6 border-t-2 border-ink pt-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-          <div className="flex flex-col gap-3">
-            <h2>School uniform too?</h2>
-            <p className="measure text-mute">Blazers, jumpers, ties and the rest of the school uniform are at <a href={SITE.family[0].url} className="underline underline-offset-4">I&amp;A Schoolwear</a>. We do the PE and club side; together it is one supplier for the school.</p>
-          </div>
-          <Link to="/quote" className="btn btn-ink self-start md:self-auto">Build a quote</Link>
+          {schoolwear && (
+            <div className="flex flex-col gap-3">
+              <h2>School uniform too?</h2>
+              <p className="measure text-mute">Blazers, jumpers, ties and the rest of the school uniform are at <a href={schoolwear.url} className="underline underline-offset-4">{schoolwear.name}</a>. We do the PE and club side; together it is one supplier for the school.</p>
+            </div>
+          )}
         </div>
       </section>
     </>

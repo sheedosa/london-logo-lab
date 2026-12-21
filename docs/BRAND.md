@@ -22,7 +22,7 @@ The marque is also the "position marker" idea on the site: the mock-up's dashed 
 | File | Use |
 | --- | --- |
 | `logolab-horizontal-ink.svg` | Header, documents, anything on paper or stone |
-| `logolab-horizontal-paper.svg` | Footer, dark grounds |
+| `logolab-horizontal-paper.svg` | Off the site only (a dark van side, a dark garment): the site has no dark ground |
 | `logolab-horizontal-orange.svg` | Orange tile + paper text on ink, for van sides and signage |
 | `logolab-stacked-ink.svg`, `-paper.svg` | Square-ish spaces: labels, social avatars with a border, embroidery on a chest |
 | `logolab-stacked-ink-bg.svg`, `-orange-bg.svg` | Self-contained tiles with their own background |
@@ -43,9 +43,9 @@ Clear space: the height of the marque tile on all sides. Minimum width: 120px ho
 | Stone | `#e6dfd0` | The bench the ticket lies on; the neutral band; photo slots |
 | Mute | `#5f5850` | Secondary text on paper (6.0:1) and stone (5.3:1). Not used on orange |
 | Rust | `#b54106` | The stamp and the stitched title rule on paper: 4.9:1 |
-| Line | `#d9d1c2` | Hairlines and unchosen option borders |
+| Line | `#d9d1c2` | Hairlines only. The edge of an unchosen option (garment tiles, quantity bands, filter tags) is Mute, so the control can be seen (6:1) |
 
-Orange-deep `#d9530f` is the hover state for orange buttons. No gradients. No alpha text.
+Orange-deep `#e05a12` is the hover and pressed state for orange buttons (Ink on it is 4.7:1; the old `#d9530f` gave 4.34:1 and failed AA). No gradients. No alpha text.
 
 ## Type
 
@@ -55,7 +55,7 @@ Each business in the group owns one class of letter. The London Logo Lab owns th
 - **Archivo** (400, 500, 600): all text, labels and controls, 17px with 1.6 leading and lines of 45 to 75 characters.
 - **Archivo Black** is the wordmark only. It lives in the outlined logo SVGs and is not loaded by the site.
 - The voice is friendly: sentence case everywhere (headings, buttons, links), short lines, plain workshop words. Upper case is kept for the wordmark, the stamp, the lines of the job ticket and filter names (12px, 0.15em).
-- One fluid scale lives in `src/index.css` (`--step-hero` to `--step-small`). Fonts load from Google Fonts in `index.html`; change `--font-display` and `--font-sans` in `src/index.css` only.
+- One fluid scale lives in `src/index.css` (`--step-hero` to `--step-small`). Fonts are served from the site (`@fontsource-variable`, declared in `src/index.css`), never from Google Fonts; change `--font-display` and `--font-sans` in `src/index.css` only.
 
 ## Page furniture
 
@@ -75,6 +75,13 @@ Each business in the group owns one class of letter. The London Logo Lab owns th
 
 ## Illustration
 
-Flat garment drawings (`src/components/Garment.tsx`) in one 200×220 viewBox: cloth filled from the garment's colour list, 1.5px ink outline, seams at 55% in the contrast colour, hi-vis tape in a fixed silver. Logo positions are dashed orange boxes with a cross; uploaded artwork sits inside the box. Method close-ups (`MethodCloseUp.tsx`): one round loupe on the cloth showing the foot of the marque's L made four ways: satin stitch rows, screen mesh dots, a DTF film peeling, cut vinyl with the waste lifting. Same 1.5px ink outline and flat fills.
+Flat garment drawings (`src/components/Garment.tsx`) in one 200×220 viewBox: cloth filled from the garment's colour list, 1.5px ink outline, seams at 55% in the contrast colour, hi-vis tape in a fixed silver. Logo positions are dashed orange boxes with a cross; uploaded artwork sits inside the box. Method close-ups (`MethodCloseUp.tsx`): one round loupe on the cloth for each method: satin-stitch columns, flat ink fading to a halftone, the foot of the marque's L as a full-colour DTF transfer with its film edge and the carrier peeling, a cut vinyl number with the waste lifting. Same ink outline and flat fills. The DTF loupe never shows a picture-in-a-frame (it reads as a missing-image icon). Still to do when the macro photographs are not coming soon: draw the L foot in the other three as well, so the four compare like for like.
 
-Photos are limited to two per page and otherwise replaced by labelled photo slots in stone. No faces.
+Photographs: at most one per page and two on the site (About and Services). Until they exist each is a photo slot in stone (`PhotoSlot`): crop marks, a line drawing of the set-up in the same flat hand, the tag "Photo to come" and one line saying what will be shot. Never an empty box. No faces.
+
+## Buttons
+
+- **Orange** is the quote action ("Build a quote", "Quote this garment", "Send it to the workshop") on Paper and Stone, and the one main action of a form or sheet.
+- **Ink** is any button on an Orange field.
+- **Ghost** (2px ink outline) is everything secondary: "See the garments", "Compare the four", "Quote embroidery".
+- The footer always carries "Build a quote", so a section that ends a page does not repeat it.

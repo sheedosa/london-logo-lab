@@ -310,10 +310,16 @@ function LogoIn({ box, logo, fill }: { box: Box; logo: Logo; fill: string }) {
   return <LogoText box={box} text={logo.text.trim().slice(0, 24).toUpperCase() || "YOUR LOGO"} fill={fill} />;
 }
 
-export function Garment({ kind, colour, positions = [], logo = null, view = "front", title, className = "" }: {
+/** A kind the owner has added to the data before its drawing exists is drawn as the plainest garment here, the
+ *  t-shirt, so its pages still open. Add the real drawing to SPECS when the garment is confirmed. */
+const spec = (kind: GarmentKind): Spec => SPECS[kind] ?? SPECS.tee;
+
+export function Garment({ kind, colour, positions = [], logo = null, view = "front", title, className = "", decorative = false }: {
   kind: GarmentKind; colour: string; positions?: PositionId[]; logo?: Logo | null; view?: "front" | "back"; title: string; className?: string;
+  /** For a drawing that sits beside its own name in a button or link: it is hidden from screen readers. */
+  decorative?: boolean;
 }) {
-  const s = SPECS[kind];
+  const s = spec(kind);
   const isBack = view === "back" && Boolean(s.back);
   const p = palette(colour);
   const boxes = (isBack ? s.backBoxes ?? {} : s.boxes) as Partial<Record<PositionId, Box>>;
@@ -323,7 +329,7 @@ export function Garment({ kind, colour, positions = [], logo = null, view = "fro
   const active = positions.filter((x) => boxes[x]);
   const label = `${title} in ${isBack ? "back" : "front"} view${active.length ? `, logo at ${active.join(", ").replace(/-/g, " ")}` : ""}`;
   return (
-    <svg viewBox="0 0 200 220" role="img" aria-label={label} className={className}>
+    <svg viewBox="0 0 200 220" role={decorative ? undefined : "img"} aria-label={decorative ? undefined : label} aria-hidden={decorative || undefined} className={className}>
       {(isBack ? s.back! : s.front)(p)}
       {active.map((x) => { const b = boxes[x]!; const cx = b.x + b.w / 2, cy = b.y + b.h / 2; return (
         <g key={x}>
@@ -338,4 +344,4 @@ export function Garment({ kind, colour, positions = [], logo = null, view = "fro
   );
 }
 
-export const hasBack = (kind: GarmentKind) => Boolean(SPECS[kind].back);
+export const hasBack = (kind: GarmentKind) => Boolean(spec(kind).back);

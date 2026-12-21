@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 /** One value in a filter: its label, how many garments it would show with the other filters as they are, and an
  *  optional swatch. */
@@ -24,7 +24,8 @@ export function Options({ facet, toggle, columns = false }: { facet: Facet; togg
               <input type="checkbox" checked={on} disabled={off} onChange={() => toggle(facet.key, o.value)} />
               {o.hex && <span className="h-5 w-5 shrink-0 rounded-[2px] border border-ink" style={{ backgroundColor: o.hex }} aria-hidden="true" />}
               <span className="min-w-0 flex-1">{o.label}</span>
-              <span className="t-small tabular-nums text-mute" aria-label={`${o.count} ${o.count === 1 ? "garment" : "garments"}`}>{o.count}</span>
+              <span className="t-small tabular-nums text-mute" aria-hidden="true">{o.count}</span>
+              <span className="sr-only">, {o.count} {o.count === 1 ? "garment" : "garments"}</span>
             </label>
           </li>
         );
@@ -52,7 +53,11 @@ export function FilterBar({ facets, toggle, children }: { facets: Facet[]; toggl
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open, id]);
   return (
-    <div ref={bar} className="relative flex flex-wrap items-center gap-x-3 gap-y-2" onBlur={(e) => { if (open && !bar.current?.contains(e.relatedTarget as Node | null) && e.relatedTarget) setOpen(null); }}>
+    <div ref={bar} className="relative flex flex-wrap items-center gap-x-3 gap-y-2" onBlur={(e) => {
+      // Focus moving on from the open list (to another filter, or out of the bar) closes it.
+      const to = e.relatedTarget as HTMLElement | null;
+      if (open && to && !document.getElementById(`${id}-${open}`)?.contains(to) && to.getAttribute("aria-controls") !== `${id}-${open}`) setOpen(null);
+    }}>
       <p className="label mr-1 text-mute">Filter by</p>
       {facets.map((f) => {
         const isOpen = open === f.key, wide = f.options.length > 8;
@@ -75,19 +80,30 @@ export function FilterBar({ facets, toggle, children }: { facets: Facet[]; toggl
 }
 
 /** Applied filters as an overview above the results: each one a button that removes it, then "Clear all". */
-export function Applied({ facets, toggle, clear }: { facets: Facet[]; toggle: (key: string, value: string) => void; clear: () => void }) {
+/** Removing a filter takes its button away, so focus is handed on: to the tag that takes its place, or to the last
+ *  one, or, when none is left, to the count line (`after`), which says what the list now shows (WCAG 2.4.3). */
+export function Applied({ facets, toggle, clear, after }: { facets: Facet[]; toggle: (key: string, value: string) => void; clear: () => void; after: RefObject<HTMLElement | null> }) {
   const tags = facets.flatMap((f) => f.chosen.map((v) => ({ f, o: f.options.find((o) => o.value === v)! })).filter((x) => x.o));
+  const list = useRef<HTMLUListElement>(null);
+  const removed = useRef<number | null>(null);
+  useEffect(() => {
+    const i = removed.current;
+    if (i === null) return;
+    removed.current = null;
+    const left = list.current?.querySelectorAll<HTMLElement>("button.tag");
+    if (left?.length) left[Math.min(i, left.length - 1)].focus(); else after.current?.focus();
+  }, [tags.length]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!tags.length) return null;
   return (
-    <ul className="flex flex-wrap items-center gap-2" aria-label="Filters applied">
-      {tags.map(({ f, o }) => (
+    <ul ref={list} className="flex flex-wrap items-center gap-2" aria-label="Filters applied">
+      {tags.map(({ f, o }, i) => (
         <li key={f.key + o.value}>
-          <button type="button" className="chip tag gap-2" onClick={() => toggle(f.key, o.value)} aria-label={`Remove filter: ${f.label}, ${o.label}`}>
+          <button type="button" className="chip tag gap-2" onClick={() => { removed.current = i; toggle(f.key, o.value); }} aria-label={`Remove filter: ${f.label}, ${o.label}`}>
             {o.hex && <span className="h-4 w-4 rounded-[2px] border border-current" style={{ backgroundColor: o.hex }} aria-hidden="true" />}{o.label}<Cross />
           </button>
         </li>
       ))}
-      <li><button type="button" className="link px-1" onClick={clear}>Clear all</button></li>
+      <li><button type="button" className="link px-1" onClick={() => { removed.current = 0; clear(); }}>Clear all</button></li>
     </ul>
   );
 }

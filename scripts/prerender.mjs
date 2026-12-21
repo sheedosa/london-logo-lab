@@ -66,8 +66,8 @@ Note: this site is a concept preview. Garments are samples, prices are a labelle
 - [Screen printing](${SITE}/services#screen/): flat-colour prints, best value on bigger runs
 - [DTF printing](${SITE}/services#dtf/): full-colour heat transfers, good from one piece
 - [Vinyl](${SITE}/services#vinyl/): cut vinyl for names, numbers and short text
-- [Workwear supply](${SITE}/services#workwear/): plain or decorated garments, kids to 5XL
-- [Uniforms](${SITE}/services#uniforms/): a saved spec per team for repeat orders
+- [Workwear supply](${SITE}/services#workwear/): plain or decorated garments
+- [Uniforms](${SITE}/services#uniforms/): for a team of three or a whole school
 - [Schools and clubs](${SITE}/schools-and-clubs/): PE kit, team kits, club and leavers' hoodies
 
 ## Garment categories

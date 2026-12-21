@@ -47,6 +47,16 @@ export function Header() {
     document.documentElement.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); document.documentElement.style.overflow = ""; };
   }); // re-bound each render so `hide` always sees the current history entry
+  // The menu belongs to the narrow header. If the window grows past it while the menu is open (a tablet turned on
+  // its side), the menu closes, so the page is not left locked behind a panel that is no longer drawn (v11).
+  useEffect(() => {
+    if (!open) return;
+    const mq = window.matchMedia("(min-width: 64em)");
+    const check = () => { if (mq.matches) hide(); };
+    check();
+    mq.addEventListener("change", check);
+    return () => mq.removeEventListener("change", check);
+  });
   const quoteWord = g ? "Your quote" : "Build a quote";
   // Plain words. The page you are on is underlined in ink; the way in to the quote always carries the orange line.
   const word = (isActive: boolean) => `inline-flex min-h-11 items-center whitespace-nowrap underline-offset-[7px] ${isActive ? "underline decoration-2" : "hover:underline hover:decoration-2"}`;
@@ -54,7 +64,7 @@ export function Header() {
     // One bar on Paper with a 2px Ink rule: the lockup, the pages as plain words, and the promise as a stamp.
     <header className="site-header z-40 border-b-2 border-ink bg-paper">
       <div className="wrap flex min-h-16 items-center gap-3 lg:gap-9">
-        <Link to="/" replace={open} className="inline-flex min-h-11 shrink-0 items-center"><Logo className="h-[22px] w-auto min-[400px]:h-6 sm:h-9" /></Link>
+        <Link to="/" replace={open} className="inline-flex min-h-11 min-w-0 shrink items-center lg:shrink-0"><Logo className="h-[22px] w-auto min-w-0 max-w-full object-contain object-left min-[375px]:h-[26px] sm:h-9" /></Link>
         <nav aria-label="Main" className="hidden items-center gap-6 font-medium lg:flex xl:gap-8">
           {NAV.map((n) => <NavLink key={n.to} to={n.to} className={({ isActive }) => word(isActive)}>{n.label}</NavLink>)}
           <NavLink to="/quote" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold underline decoration-orange decoration-4 underline-offset-[7px] hover:decoration-orange-deep">
@@ -112,7 +122,7 @@ export function Footer() {
   return (
     <footer className="mt-16 sm:mt-24">
       <div className="tear" aria-hidden="true" />
-      <div className="wrap grid gap-x-16 gap-y-8 pb-10 pt-9 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:pb-14 lg:pt-12">
+      <div className="wrap grid gap-x-16 gap-y-8 pb-10 pt-9 lg:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)] lg:pb-14 lg:pt-12">
         <div className="flex flex-col items-start gap-5">
           <p className="t-section max-w-[11em]">From {SITE.minimumOrder}, ready {SITE.turnaround}.</p>
           <Link to="/quote" className="btn btn-orange">Build a quote</Link>
@@ -129,7 +139,7 @@ export function Footer() {
       </div>
       <div className="wrap">
         <div className="flex flex-col gap-1 border-t-2 border-ink py-5 text-mute lg:flex-row lg:items-baseline lg:justify-between lg:gap-8">
-          <p className="t-small shrink-0">Part of the I&amp;A family: {SITE.family.map((f, i) => <span key={f.name} className="whitespace-nowrap"><a className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4" href={f.url}>{f.name}</a>{i < SITE.family.length - 1 && ", "}</span>)}</p>
+          <p className="t-small shrink-0">Part of the I&amp;A family: {SITE.family.map((f, i) => <span key={f.name}><a className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-4" href={f.url}>{f.name}</a>{i < SITE.family.length - 1 && ", "}</span>)}</p>
           <p className="t-small lg:text-right">© {CONTACT.legalName ? `${CONTACT.legalName}, trading as ${SITE.name}` : SITE.name}.{SITE.preview && " Concept preview: garments and prices are samples; quote sending opens at launch."}</p>
         </div>
       </div>

@@ -1,9 +1,10 @@
+import { useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Seo, breadcrumbs } from "../components/Seo";
+import { Seo, breadcrumbs, fit, listOf } from "../components/Seo";
 import { Crumbs } from "../components/Crumbs";
 import { GarmentCard } from "../components/GarmentCard";
 import { TitleRule } from "../components/Icons";
-import { store, type GarmentFilter } from "../lib/store";
+import { countOf, store, type GarmentFilter } from "../lib/store";
 import { useSheet } from "../lib/sheet";
 import { FilterBar, Applied, Options, Cross, type Facet } from "../components/Filters";
 import { SITE } from "../data/site";
@@ -14,7 +15,7 @@ export function Garments() {
   // Filter state lives in the address (?in=tops,hoodies&takes=embroidery&colour=navy), so a filtered list can be
   // linked to (the services page does), shared, and comes back on Back. Unknown values are ignored.
   const [params, setParams] = useSearchParams();
-  const sheet = useSheet("filters", { keepSearch: true });
+  const sheet = useSheet("filters", { keepSearch: true, until: "(min-width: 48em)" });
   const colours = store.colours();
   const f: GarmentFilter = {
     in: store.categories().map((c) => c.handle).filter((h) => LIST(params.get("in")).includes(h)),
@@ -44,17 +45,20 @@ export function Garments() {
   const applied = f.in.length + f.takes.length + f.colour.length;
   const list = store.filter(f);
   const groups = store.categories().map((c) => ({ c, items: list.filter((g) => g.category === c.handle) })).filter((x) => x.items.length);
-  const n = (k: number) => `${k} ${k === 1 ? "garment" : "garments"}`;
+  const n = (k: number) => countOf(k);
+  const all = store.garments().length;
+  const countLine = useRef<HTMLParagraphElement>(null);
   return (
     <>
-      <Seo title="Garments: polos, hoodies and caps" path="/garments" description="Twelve sample garments we decorate: polos, t-shirts, sweatshirts, hoodies, fleece, softshell, hi-vis, caps, beanies and aprons, with colours and positions."
+      <Seo title="Garments: polos, hoodies and caps" path="/garments" description={fit(`${countOf(all, "sample garment")} we decorate: ${listOf(store.categories().filter((c) => store.garments({ category: c.handle }).length).map((c) => c.title.toLowerCase()))}, with colours and positions.`, "The London Logo Lab, Tooting.", `From ${SITE.minimumOrder}, ready ${SITE.turnaround}.`)}
         jsonLd={[breadcrumbs([{ name: "Home", path: "/" }, { name: "Garments", path: "/garments" }]), { "@context": "https://schema.org", "@type": "CollectionPage", name: "Garments", description: "Sample garment range for embroidery and print." }]} />
 
       <section className="wrap flex flex-col gap-4 pb-6 pt-4 lg:pt-8">
         <Crumbs trail={[{ to: "/", label: "Home" }]} here="Garments" />
         <h1>Garments</h1>
         <TitleRule className="text-rust" />
-        <p className="t-lede text-mute">Twelve sample garments to show the range. Each one shows its colours, how it can be decorated and where your logo can go. Every garment from {SITE.minimumOrder}, ready {SITE.turnaround}. Prices per garment are to come: from <span className="whitespace-nowrap">£[PRICE]</span>.</p>
+        <p className="t-lede">{countOf(all, "sample garment")} to show the range. Each one shows its colours, how it can be decorated and where your logo can go. Every garment from {SITE.minimumOrder}, ready {SITE.turnaround}.</p>
+        <p className="text-mute">Prices per garment are to come: from <span className="whitespace-nowrap">£[PRICE]</span>.</p>
       </section>
 
       {/* Filters. From 768px a row of filter buttons, each opening its values; on a phone one Filter button opens a
@@ -74,8 +78,8 @@ export function Garments() {
       <section className="wrap pb-4 pt-5">
         <h2 className="sr-only">Results</h2>
         <div className="flex flex-col gap-2 pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
-          <p className="min-h-11 content-center font-semibold" aria-live="polite">{n(list.length)}{applied ? " match" + (list.length === 1 ? "es" : "") + " your filters" : ""}</p>
-          <Applied facets={facets} toggle={toggle} clear={clear} />
+          <p ref={countLine} tabIndex={-1} className="min-h-11 content-center font-semibold" aria-live="polite">{n(list.length)}{applied ? " match" + (list.length === 1 ? "es" : "") + " your filters" : ""}</p>
+          <Applied facets={facets} toggle={toggle} clear={clear} after={countLine} />
         </div>
         {groups.length ? groups.map(({ c, items }) => (
           <div key={c.handle} className="grid gap-x-10 gap-y-5 border-t border-ink py-8 lg:grid-cols-[minmax(0,0.3fr)_minmax(0,1fr)] lg:py-10">
@@ -83,13 +87,13 @@ export function Garments() {
               <h3 className="t-head">{c.title}</h3>
               <p className="mt-2 max-w-[28em] text-mute">{c.blurb}</p>
             </div>
-            <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-y-8">{items.map((g) => <GarmentCard key={g.handle} g={g} colours={f.colour} />)}</div>
+            <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-y-8">{items.map((g) => <GarmentCard key={g.handle} g={g} colours={f.colour} level={4} />)}</div>
           </div>
         )) : (
           <div className="flex flex-col items-start gap-3 border-t border-ink py-10">
             <p className="t-sub">No garment matches all of these filters.</p>
-            <p className="text-mute">Remove a filter above, or clear them all to see the {store.filter({ in: [], takes: [], colour: [] }).length} garments.</p>
-            <button type="button" onClick={clear} className="btn btn-ghost">Clear all filters</button>
+            <p className="text-mute">Remove a filter above, or clear them all to see {all === 1 ? "the garment" : `all ${all} garments`}.</p>
+            <button type="button" onClick={() => { clear(); countLine.current?.focus(); }} className="btn btn-ghost">Clear all filters</button>
           </div>
         )}
       </section>
@@ -120,8 +124,8 @@ export function Garments() {
 
       <section className="bg-stone">
         <div className="wrap grid gap-6 py-12 md:grid-cols-[minmax(0,1fr)_auto] md:items-center lg:py-16">
-          <div className="flex flex-col gap-3"><h2 className="max-w-[16em]">If it isn't here, tell us the brand and style code.</h2><p className="measure text-mute">We decorate garments from most UK workwear suppliers, and your own if they are suitable: [OWN GARMENT POLICY].</p></div>
-          <Link to="/quote" className="btn btn-ink self-start md:self-auto">Build a quote</Link>
+          <div className="flex flex-col gap-3"><h2 className="max-w-[16em]">If it isn't here, tell us the brand and style code.</h2><p className="measure text-mute">Which other suppliers' garments we decorate, and whether we take your own, is to come: [OWN GARMENT POLICY].</p></div>
+          <Link to="/quote" className="btn btn-orange self-start md:self-auto">Build a quote</Link>
         </div>
       </section>
     </>

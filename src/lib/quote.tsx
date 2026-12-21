@@ -46,15 +46,45 @@ export function estimate(q: Pick<Quote, "garment" | "qty" | "method" | "position
 }
 export const gbp = (n: number) => `£${n.toFixed(2)}`;
 
+// The ticket's first garment. Read from the store, so it follows the owner's data: the classic polo in navy with an
+// embroidered left chest while the file has them, otherwise the first garment with its own first choices.
+const first = store.pick("classic-polo", "polo");
+const firstMethod: Method = first?.methods.includes("embroidery") ? "embroidery" : first?.methods[0] ?? "embroidery";
+const firstPlaces = first ? store.positionsFor(first, firstMethod) : [];
 export const DEFAULT_QUOTE: Quote = {
-  garment: "classic-polo", colour: "Navy", qty: 12, method: "embroidery", positions: ["left-chest"], logo: null, done: [],
+  garment: first?.handle ?? "", colour: first?.colours.find((c) => c.name === "Navy")?.name ?? first?.colours[0].name ?? "", qty: 12, method: firstMethod,
+  positions: firstPlaces.includes("left-chest") ? ["left-chest"] : firstPlaces.slice(0, 1), logo: null, done: [],
   contact: { name: "", org: "", email: "", notes: "" },
 };
 
 const KEY = "logolab-quote";
 const MAX_PERSISTED_LOGO = 400_000; // characters of data URL; bigger logos stay in memory only
+/** False for an uploaded logo that is too large to keep on the device: it lasts for this visit only, and the
+ *  ticket says so (v11). */
+export const logoKept = (logo: Logo | null) => !(logo?.kind === "image" && logo.dataUrl.length > MAX_PERSISTED_LOGO);
 
-type Ctx = { quote: Quote; saved: boolean; /** True once the quote saved on this device has been read. */ ready: boolean; update: (patch: Partial<Quote>) => void; choose: (patch: Partial<Quote>, line: LineId) => void; reset: () => void };
+/** A picture is made smaller before it is kept, so a phone photograph of a logo survives a reload: drawn into a
+ *  canvas no more than 900px on its long side. An SVG, a picture that is already small, or a browser that will not
+ *  do it, is kept as it came. */
+export async function fitLogo(dataUrl: string): Promise<string> {
+  if (dataUrl.length <= MAX_PERSISTED_LOGO || dataUrl.startsWith("data:image/svg")) return dataUrl;
+  try {
+    const img = new Image();
+    await new Promise<void>((yes, no) => { img.onload = () => yes(); img.onerror = () => no(new Error("unreadable")); img.src = dataUrl; });
+    for (const side of [900, 600, 400]) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight, 1));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+      // WebP keeps a transparent background and is small; a browser without it answers with PNG.
+      const out = c.toDataURL("image/webp", 0.9);
+      if (out.startsWith("data:image/") && out.length <= MAX_PERSISTED_LOGO) return out;
+    }
+  } catch { /* keep the file as it came; the ticket says it will not survive a reload */ }
+  return dataUrl;
+}
+
+type Ctx = { quote: Quote; saved: boolean; /** True once the quote saved on this device has been read. */ ready: boolean; update: (patch: Partial<Quote>) => void; choose: (patch: Partial<Quote>, line: LineId) => void; /** Starts a new ticket. With `keepContact` the name, email and notes already typed stay. */ reset: (opts?: { keepContact?: boolean }) => void };
 const QuoteContext = createContext<Ctx>({ quote: DEFAULT_QUOTE, saved: false, ready: false, update: () => {}, choose: () => {}, reset: () => {} });
 
 /** Adds a ticket line to the list of lines the visitor has chosen. */
@@ -64,12 +94,20 @@ export function sanitise(q: Quote): Quote {
   const g = store.garment(q.garment);
   if (!g) return DEFAULT_QUOTE;
   const colour = g.colours.some((c) => c.name === q.colour) ? q.colour : g.colours[0].name;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
   // Older saved quotes may carry "print" or "both"; anything the garment does not take falls back to its first method.
-  const method: Method = g.methods.includes(q.method) ? q.method : g.methods[0];
+  // A decoration with no position on this garment is passed over too.
+  const usable = g.methods.filter((m) => store.positionsFor(g, m).length);
+  const method: Method = usable.includes(q.method) ? q.method : usable[0] ?? g.methods[0];
   const allowed = store.positionsFor(g, method);
   const positions = (Array.isArray(q.positions) ? q.positions : []).filter((p) => allowed.includes(p));
-  const logo = q.logo && (q.logo.kind === "text" ? typeof q.logo.text === "string" : typeof q.logo.dataUrl === "string") ? q.logo : null;
-  const contact = { ...DEFAULT_QUOTE.contact, ...(q.contact ?? {}) };
+  // A saved logo is kept only when it is what the ticket itself would have written: typed text, or a picture held
+  // as a data: address with a name.
+  const logo: Logo | null = !q.logo || typeof q.logo !== "object" ? null
+    : q.logo.kind === "text" ? (typeof q.logo.text === "string" ? { kind: "text", text: q.logo.text } : null)
+    : q.logo.kind === "image" && typeof q.logo.dataUrl === "string" && q.logo.dataUrl.startsWith("data:image/") ? { kind: "image", dataUrl: q.logo.dataUrl, name: str(q.logo.name) || "logo" } : null;
+  const c = (q.contact && typeof q.contact === "object" ? q.contact : {}) as Record<string, unknown>;
+  const contact = { name: str(c.name), org: str(c.org), email: str(c.email), notes: str(c.notes) };
   // A tick only stays on a line whose value survived: if the garment changed and took the colour, the decoration
   // or a position with it, that line goes back to unticked.
   const dropped: LineId[] = [];
@@ -77,8 +115,11 @@ export function sanitise(q: Quote): Quote {
   if (method !== q.method) dropped.push("method");
   if (!positions.length || positions.length !== (Array.isArray(q.positions) ? q.positions.length : 0)) dropped.push("positions");
   const done = (Array.isArray(q.done) ? q.done : []).filter((l) => LINES.includes(l) && l !== "logo" && !dropped.includes(l));
-  return { ...q, colour, method, logo, contact, done, positions: positions.length ? positions : [allowed[0]], qty: Math.max(1, Math.min(5000, Math.round(q.qty) || 1)) };
+  return { ...q, colour, method, logo, contact, done, positions: positions.length ? positions : allowed.slice(0, 1), qty: Math.max(1, Math.min(5000, Math.round(q.qty) || 1)) };
 }
+
+/** True when the ticket itself differs from a new one (the contact details aside). */
+const started = (q: Quote) => { const { contact: _a, ...x } = q, { contact: _b, ...y } = DEFAULT_QUOTE; return JSON.stringify(x) !== JSON.stringify(y); };
 
 export function QuoteProvider({ children }: { children: ReactNode }) {
   // `saved` is true once the visitor has made a choice (now or on an earlier visit); the header strip keys off it.
@@ -87,7 +128,8 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
   const [state, set] = useState<{ quote: Quote; saved: boolean; ready: boolean }>({ quote: DEFAULT_QUOTE, saved: false, ready: false });
   useLayoutEffect(() => {
     let next = { quote: DEFAULT_QUOTE, saved: false };
-    try { const v = localStorage.getItem(KEY); if (v) next = { quote: sanitise({ ...DEFAULT_QUOTE, ...(JSON.parse(v) as Partial<Quote>) }), saved: true }; } catch { /* unreadable: start a new ticket */ }
+    // Contact details kept from "Start again" do not by themselves make a quote: `saved` is about the ticket.
+    try { const v = localStorage.getItem(KEY); if (v) { const quote = sanitise({ ...DEFAULT_QUOTE, ...(JSON.parse(v) as Partial<Quote>) }); next = { quote, saved: started(quote) }; } } catch { /* unreadable: start a new ticket */ }
     set((prev) => (prev.ready ? prev : { ...next, ready: true }));
   }, []);
   const quote = state.quote;
@@ -99,7 +141,12 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
   };
   const update = (patch: Partial<Quote>) => set((prev) => { const next = sanitise({ ...prev.quote, ...patch }); persist(next); return { quote: next, saved: true, ready: true }; });
   const choose = (patch: Partial<Quote>, line: LineId) => set((prev) => { const next = sanitise({ ...prev.quote, ...patch, done: mark(prev.quote.done, line) }); persist(next); return { quote: next, saved: true, ready: true }; });
-  const reset = () => { set({ quote: DEFAULT_QUOTE, saved: false, ready: true }); try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
+  const reset = (opts?: { keepContact?: boolean }) => set((prev) => {
+    const contact = opts?.keepContact ? prev.quote.contact : DEFAULT_QUOTE.contact;
+    const next = { ...DEFAULT_QUOTE, contact };
+    try { if (Object.values(contact).some(Boolean)) persist(next); else localStorage.removeItem(KEY); } catch { /* ignore */ }
+    return { quote: next, saved: false, ready: true };
+  });
   return <QuoteContext.Provider value={{ quote, saved: state.saved, ready: state.ready, update, choose, reset }}>{children}</QuoteContext.Provider>;
 }
 
@@ -110,7 +157,7 @@ export function summary(q: Quote): string {
   const g = store.garment(q.garment);
   const e = estimate(q);
   if (!g || !e) return "";
-  const lines = [
+  const lines: string[] = [
     "Quote request: The London Logo Lab",
     `Garment: ${g.title} in ${q.colour}`,
     `Quantity: ${q.qty} (band ${e.band.label})`,

@@ -22,6 +22,8 @@ export const fit = (...parts: (string | false | null | undefined)[]) =>
     .reduce((acc, x) => (acc ? `${acc} ${x}` : x).length <= 160 ? (acc ? `${acc} ${x}` : x) : acc, "");
 export const listOf = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 export const CARD = "/img/og/og-home.jpg";
+/** The garment share cards that exist in public/img/og/p, listed at build time (vite.config.ts). */
+export const CARDS: string[] = __GARMENT_CARDS__;
 export const CARD_ALT = "The London Logo Lab: Your logo, stitched in Tooting. 1 item minimum, ready within 7 days";
 
 function upsert(selector: string, attrs: Record<string, string>) {

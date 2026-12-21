@@ -5,7 +5,7 @@ import { Garment } from "../components/Garment";
 import { MethodCloseUp } from "../components/MethodCloseUp";
 import { Steps } from "../components/Steps";
 import { VLink, garmentVT } from "../components/VLink";
-import { store, type Method } from "../lib/store";
+import { showColour, store, type Method } from "../lib/store";
 import { SECTORS, SITE, STEPS } from "../data/site";
 import { CONTACT } from "../lib/contact";
 
@@ -17,7 +17,9 @@ const DECORATION: { id: Method; to: string; t: string; d: string }[] = [
 ];
 
 export function Home() {
-  const softshell = store.garment("softshell-jacket")!, vest = store.garment("hi-vis-vest")!, polo = store.garment("classic-polo")!, tee = store.garment("heavy-tee")!;
+  // The drawings in "Who we make it for" are illustrations: each takes its name from the data while the owner
+  // lists that garment, and is still drawn (from the code) if it is renamed or removed.
+  const softshell = store.drawn("softshell-jacket", "softshell", "Softshell jacket"), vest = store.drawn("hi-vis-vest", "vest", "Hi-vis vest"), polo = store.drawn("classic-polo", "polo", "Polo"), tee = store.drawn("heavy-tee", "tee", "T-shirt");
   const [trades, schools, clubs] = SECTORS;
   return (
     <>
@@ -28,10 +30,7 @@ export function Home() {
       <section className="on-orange bg-orange">
         <div className="wrap pb-10 pt-8 sm:pt-12 lg:pb-16 lg:pt-14">
           <h1 className="t-hero">We put your logo on workwear and kit.</h1>
-          <div className="mt-5 grid gap-x-12 gap-y-3 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)] lg:items-end">
-            <p className="t-lede font-medium">Polos, hoodies, hi-vis, caps and aprons for trades, schools and sports clubs, made in our Tooting workshop. You see the logo on the garment before you order.</p>
-            <p className="hidden lg:block">Start the ticket here: pick a garment and how many. Your choices follow you to the full quote.</p>
-          </div>
+          <p className="t-lede mt-5 font-medium lg:mt-8">Polos, hoodies, hi-vis, caps and aprons for trades, schools and sports clubs, made in our Tooting workshop. You see the logo on the garment before you order.</p>
           <div className="mt-7 lg:mt-10"><HeroTicket /></div>
         </div>
       </section>
@@ -57,7 +56,7 @@ export function Home() {
         <div className="mt-10 flex justify-center lg:mt-12"><Link to="/services" className="btn btn-ghost">Compare the four</Link></div>
         <div className="mt-10 grid gap-x-12 gap-y-5 border-t-2 border-ink pt-7 sm:grid-cols-2 lg:mt-14">
           <p><Link to="/services#workwear" className="font-semibold underline decoration-2 underline-offset-4">Workwear supply.</Link> We supply the garments too, plain or decorated. One polo or a van load.</p>
-          <p><Link to="/services#uniforms" className="font-semibold underline decoration-2 underline-offset-4">Uniforms.</Link> We keep your spec on file, so a re-order is just a message.</p>
+          <p><Link to="/services#uniforms" className="font-semibold underline decoration-2 underline-offset-4">Uniforms.</Link> For a team of three or a whole school.</p>
         </div>
       </section>
 
@@ -85,13 +84,12 @@ export function Home() {
       <section className="wrap band grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:gap-16">
         <div className="grid grid-cols-2 gap-3 md:order-1">
           <Garment kind={polo.kind} colour="#1f4a36" positions={["left-chest"]} title={`${polo.title} for schools, front with crest position`} className="w-full" />
-          <Garment kind={polo.kind} colour="#1f4a36" positions={["back"]} view="back" logo={{ kind: "text", text: "ST ANNE'S" }} title={`${polo.title} for schools, back with the school name`} className="w-full" />
+          <Garment kind={polo.kind} colour="#1f4a36" positions={["back"]} view="back" logo={{ kind: "text", text: "YOUR SCHOOL" }} title={`${polo.title} for schools, back with the school name`} className="w-full" />
         </div>
         <div className="flex flex-col gap-4 md:order-2">
           <h3 className="t-section">{schools.t}</h3>
           <p className="t-lede">{schools.d}</p>
-          <p className="measure text-mute">Crests on the chest. We keep one spec per school, so next term's order is easy.</p>
-          <Link to={schools.to} className="btn btn-ink mt-2 self-start">Kit for schools</Link>
+          <Link to={schools.to} className="btn btn-ghost mt-2 self-start">Kit for schools</Link>
         </div>
       </section>
 
@@ -113,15 +111,15 @@ export function Home() {
       <section className="wrap band">
         <h2>How it works</h2>
         <Steps steps={STEPS} className="mt-8 lg:mt-10" />
-        <Link to="/quote" className="btn btn-ghost mt-8 lg:mt-10">Start a quote</Link>
+        <Link to="/quote" className="btn btn-orange mt-8 lg:mt-10">Build a quote</Link>
       </section>
 
-      {/* The range as a rail: all twelve, bleeding off the right edge */}
+      {/* The range as a rail: every garment in the data, bleeding off the right edge */}
       <section className="bg-stone py-14 sm:py-20">
         <div className="wrap"><h2>Garments we decorate</h2></div>
         <div className="wrap mt-8 !pr-0">
           <ul className="rail pr-4 sm:pr-8">
-            {store.garments().map((g) => { const c = g.colours[Math.min(1, g.colours.length - 1)]; return (
+            {store.garments().map((g) => { const c = showColour(g); return (
               <li key={g.handle} className="w-[42vw] max-w-[200px] sm:w-[200px]">
                 <VLink to={`/garments/${g.handle}`} className="group flex flex-col gap-2">
                   <div className="rounded-xs bg-paper p-3" style={garmentVT(g.handle)}><Garment kind={g.kind} colour={c.hex} title={g.title} className="w-full" /></div>
@@ -138,8 +136,10 @@ export function Home() {
       <section className="wrap band !pb-0">
         <div className="flex max-w-[44rem] flex-col gap-4">
           <h2>Come and see us in {SITE.area}.</h2>
-          <p className="t-lede">Bring your logo on your phone. We'll show you how it looks on the garment and help you choose thread or print.</p>
-          <p className="text-mute">{CONTACT.address && CONTACT.hours ? `${CONTACT.address}. Open ${CONTACT.hours}.` : "The workshop address and opening hours are to come."}</p>
+          {/* The invitation is printed with the address: until there is somewhere to come to, one line says so. */}
+          {CONTACT.address && CONTACT.hours
+            ? <><p className="t-lede">Bring your logo on your phone. We'll show you how it looks on the garment and help you choose thread or print.</p><p className="text-mute">{CONTACT.address}. Open {CONTACT.hours}.</p></>
+            : <p className="t-lede">The workshop address and opening hours are to come.</p>}
           <Link to="/about" className="btn btn-ghost mt-2 self-start">About the workshop</Link>
         </div>
       </section>

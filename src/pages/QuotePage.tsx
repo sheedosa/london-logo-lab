@@ -27,8 +27,8 @@ export function QuotePage() {
       <section className="wrap band grid gap-x-12 gap-y-8 !pb-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-x-20">
         <div className="flex flex-col gap-3">
           <h2>What happens next</h2>
-          <p className="t-lede">We check your logo and send you a flat proof with colours, sizes and positions marked. Nothing is made until you say yes. Then it's ready {SITE.turnaround}.</p>
-          <p className="text-mute">Changes before you approve: [PROOF CHANGE POLICY]. Collection or delivery: [DELIVERY OPTIONS].</p>
+          <p className="t-lede">We check your logo and come back with a price per item. Once you order, it's ready {SITE.turnaround}.</p>
+          <p className="text-mute">How proofs and changes work is to come: [PROOF CHANGE POLICY]. Collection or delivery: [DELIVERY OPTIONS].</p>
         </div>
         <div className="flex flex-col gap-2 border-t-2 border-ink pt-5">
           <h3>About your logo file</h3>

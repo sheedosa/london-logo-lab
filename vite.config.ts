@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -40,4 +40,6 @@ const pagesRedirect = (): Plugin => ({
 export default defineConfig({
   plugins: [react(), tailwindcss(), preloadFonts(), pagesRedirect()],
   base: process.env.VITE_BASE ?? "/london-logo-lab/",
+  // The share cards that have been made, so a garment added to the data without one falls back to the home card.
+  define: { __GARMENT_CARDS__: JSON.stringify(existsSync("public/img/og/p") ? readdirSync("public/img/og/p") : []) },
 });

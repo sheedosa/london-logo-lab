@@ -9,7 +9,7 @@ const BLUE = "#2b4fbf", GREEN = "#1f4a36";
 const ALT: Record<Method, string> = {
   embroidery: "Close-up of embroidery: two columns of satin stitch on a woven cloth, every thread lying the same way, with a loose thread end",
   screen: "Close-up of a screen print: flat solid ink with a crisp edge, fading into a halftone tint of dots",
-  dtf: "Close-up of a DTF transfer: a full-colour picture with its thin film edge, and the clear carrier sheet peeling from one corner",
+  dtf: "Close-up of a DTF transfer: the corner of a letter L printed in several colours with fine detail, its thin film edge, and the clear carrier sheet peeling from one corner",
   vinyl: "Close-up of cut vinyl: a single-colour number with a clean cut edge, one corner lifting as it is weeded",
 };
 
@@ -73,19 +73,25 @@ function Art({ method, id }: { method: Method; id: string }) {
   }
   if (method === "dtf") return (
     <>
-      {/* the clear carrier film, a little larger than the print, peeling from the top right corner */}
-      <path d="M20 26 H100 L124 50 V118 H20 Z" fill={PAPER} fillOpacity="0.45" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
-      <clipPath id={`${id}-art`}><rect x="32" y="38" width="80" height="68" rx="5" /></clipPath>
+      {/* The foot of the marque's L, printed in full colour. The clear carrier film, a little larger than the print,
+          is peeling away from the top right corner. */}
+      <path d="M16 18 H104 L128 42 V126 H16 Z" fill={PAPER} fillOpacity="0.45" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
       {/* the thin film edge every DTF print has round its artwork */}
-      <rect x="30" y="36" width="84" height="72" rx="6.5" fill={PAPER} stroke={INK} strokeWidth="0.8" />
+      <path d="M40 24 H68 V84 H118 V112 H40 Z" fill="none" stroke={INK} strokeWidth="8.6" strokeLinejoin="round" />
+      <path d="M40 24 H68 V84 H118 V112 H40 Z" fill={PAPER} stroke={PAPER} strokeWidth="7" strokeLinejoin="round" />
+      <clipPath id={`${id}-art`}><path d="M40 24 H68 V84 H118 V112 H40 Z" /></clipPath>
+      {/* many colours in one pass: bands laid edge to edge, with detail finer than thread or cut vinyl can hold */}
       <g clipPath={`url(#${id}-art)`}>
-        <rect x="32" y="38" width="80" height="68" fill={ORANGE} />
-        <circle cx="90" cy="58" r="10" fill={PAPER} />
-        <path d="M32 92 L56 62 L72 80 L84 70 L112 98 V106 H32 Z" fill={BLUE} />
-        <path d="M32 100 C52 88 72 96 92 90 C100 88 106 92 112 94 V106 H32 Z" fill={GREEN} />
-        <path d="M50 70 L56 62 L62 69 L57 67 Z" fill={PAPER} />
+        <rect x="40" y="24" width="80" height="90" fill={ORANGE} />
+        <path d="M40 60 L68 46 V24 H120 V58 L40 98 Z" fill={BLUE} />
+        <path d="M40 24 H68 V46 L40 60 Z" fill={GREEN} />
+        <path d="M40 98 L120 58 V72 L40 112 Z" fill={PALE} />
+        <g fill="none" stroke={PAPER} strokeWidth="0.9" strokeLinecap="round">
+          <path d="M40 66 L68 52" /><path d="M40 71 L68 57" /><path d="M40 76 L68 62" />
+        </g>
+        <g fill={PAPER}>{[0, 1, 2, 3, 4, 5].flatMap((i) => [0, 1].map((j) => <circle key={`${i}${j}`} cx={76 + i * 7} cy={103 + j * 5 - i * 0.4} r="1.1" />))}</g>
       </g>
-      <path d="M100 26 L124 50 L104 52 Z" fill={PAPER} stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M104 18 L128 42 L107 45 Z" fill={PAPER} stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
     </>
   );
   return (

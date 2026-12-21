@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Seo, breadcrumbs, absolute, fit } from "../components/Seo";
+import { Seo, breadcrumbs, absolute, fit, CARD, CARDS } from "../components/Seo";
 import { Crumbs } from "../components/Crumbs";
 import { GarmentCard } from "../components/GarmentCard";
 import { Mock, Ticket, TotalBar } from "../components/Ticket";
 import { VLink } from "../components/VLink";
 import { NotFound } from "./NotFound";
-import { methodList, store, type Garment as G } from "../lib/store";
+import { methodList, showColour, store, type Garment as G } from "../lib/store";
 import { DEFAULT_QUOTE, mark, sanitise, useQuote, type LineId, type Quote } from "../lib/quote";
 import { useOnScreen } from "../lib/useOnScreen";
 import { SITE } from "../data/site";
@@ -22,7 +22,7 @@ function Detail({ g }: { g: G }) {
   const { quote, update, ready } = useQuote();
   // A ticket started for this garment. It stays on this page until "Quote this garment" writes it to the saved quote.
   const [draft, setDraft] = useState<Quote>(() => quote.garment === g.handle ? quote
-    : sanitise({ ...DEFAULT_QUOTE, garment: g.handle, colour: g.colours[Math.min(1, g.colours.length - 1)].name, method: g.methods[0], positions: [], qty: quote.qty, done: [] }));
+    : sanitise({ ...DEFAULT_QUOTE, garment: g.handle, colour: showColour(g).name, method: g.methods[0], positions: [], qty: quote.qty, done: [] }));
   // The saved quote is read after the first render; if it is for this garment and nothing has been chosen here
   // yet, the ticket picks it up.
   const touched = useRef(false);
@@ -35,13 +35,15 @@ function Detail({ g }: { g: G }) {
   const related = store.garments({ category: g.category }).filter((x) => x.handle !== g.handle);
   const others = related.length ? related : store.garments().filter((x) => x.handle !== g.handle).slice(0, 4);
   const path = `/garments/${g.handle}`;
-  const cat = store.category(g.category)!;
+  const cat = store.category(g.category) ?? { handle: g.category, title: "Garments", blurb: "" };
+  // A garment added to the data has no share card until one is made for it (CARDS lists the files): it shares the home card.
+  const card = CARDS.includes(`${g.handle}.jpg`) ? `/img/og/p/${g.handle}.jpg` : CARD;
 
   return (
     <>
-      <Seo title={g.title} path={path} type="product" image={`/img/og/p/${g.handle}.jpg`} imageAlt={`${g.title}, drawn flat, beside The London Logo Lab lockup`} description={fit(`${g.title}: ${g.blurb}`, `${methodList(g.methods)}, from ${SITE.minimumOrder}, ready ${SITE.turnaround}.`, `Positions: ${g.positions.map((x) => store.position(x).label.toLowerCase()).join(", ")}.`, "The London Logo Lab, Tooting.")}
+      <Seo title={g.title} path={path} type="product" image={card} imageAlt={`${g.title}, drawn flat, beside The London Logo Lab lockup`} description={fit(`${g.title}: ${g.blurb}`, `${methodList(g.methods)}, from ${SITE.minimumOrder}, ready ${SITE.turnaround}.`, `Positions: ${g.positions.map((x) => store.position(x).label.toLowerCase()).join(", ")}.`, "The London Logo Lab, Tooting.")}
         jsonLd={[breadcrumbs([{ name: "Home", path: "/" }, { name: "Garments", path: "/garments" }, { name: g.title, path }]),
-          { "@context": "https://schema.org", "@type": "Product", name: g.title, description: `${g.blurb} ${g.details.replace(/\s*\[[A-Z ]+\]\.?/g, "")}`, image: absolute(`/img/og/p/${g.handle}.jpg`), color: g.colours.map((x) => x.name).join(", "), brand: { "@type": "Brand", name: SITE.name }, category: cat.title }]} />
+          { "@context": "https://schema.org", "@type": "Product", name: g.title, description: `${g.blurb} ${g.details.replace(/\s*\[[A-Z ]+\]\.?/g, "")}`, image: absolute(card), color: g.colours.map((x) => x.name).join(", "), brand: { "@type": "Brand", name: SITE.name }, category: cat.title }]} />
 
       {/* The bench: title, then the drawing with a ticket started for this garment */}
       <section className="bg-stone">
@@ -74,11 +76,11 @@ function Detail({ g }: { g: G }) {
       </section>
 
       <section className="wrap band">
-        <h2>The details</h2>
+        <h2>About this garment</h2>
         <div className="mt-6 max-w-[52rem] border-t-2 border-ink">
-          <details open className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center">Details</summary><p className="measure pb-5 text-mute">{g.details}</p></details>
-          <details className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center">Decoration and artwork</summary><p className="measure pb-5 text-mute">Positions: {g.positions.map((x) => `${store.position(x).label} (${store.position(x).size})`).join("; ")}. Send vector artwork where you can; we get it ready to stitch or print (setup: <span className="whitespace-nowrap">£[SETUP]</span>) and send a proof before anything is made.</p></details>
-          <details className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center">Sizing, care and returns</summary><p className="measure pb-5 text-mute">Size chart: [SIZE CHART]. Wash inside out at [WASH TEMPERATURE]. Decorated garments are made to order: [RETURNS POLICY ON DECORATED GOODS].</p></details>
+          <details open className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center gap-3">Fit and fabric<svg className="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></summary><p className="measure pb-5 text-mute">{g.details}</p></details>
+          <details className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center gap-3">Decoration and artwork<svg className="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></summary><p className="measure pb-5 text-mute">Positions: {g.positions.map((x) => { const pos = store.position(x); return pos.size ? `${pos.label} (${pos.size})` : pos.label; }).join("; ")}. Send vector artwork where you can; we get it ready to stitch or print (setup: <span className="whitespace-nowrap">£[SETUP]</span>).</p></details>
+          <details className="border-b border-ink"><summary className="t-sub flex min-h-14 cursor-pointer items-center gap-3">Sizing, care and returns<svg className="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></summary><p className="measure pb-5 text-mute">Size chart: [SIZE CHART]. Wash inside out at [WASH TEMPERATURE]. Decorated garments are made to order: [RETURNS POLICY ON DECORATED GOODS].</p></details>
         </div>
       </section>
 
